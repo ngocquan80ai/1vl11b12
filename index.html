@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học liệu Tương tác: Bài 12 - Giao thoa sóng</title>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vuedraggable@next/dist/vuedraggable.umd.min.js"></script>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: { typeset: false } 
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        .animate-fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        [v-cloak] { display: none; }
+        
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .drop-zone { min-height: 120px; transition: all 0.3s ease; }
+        .ghost-card { opacity: 0.4; background: #cbd5e1; border: 2px dashed #64748b; }
+        
+        /* Hiệu ứng hồ nước */
+        .water-bg { background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%); }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 p-4 md:p-8 min-h-screen">
+
+    <div id="app" v-cloak class="max-w-6xl mx-auto bg-white rounded-xl shadow-xl overflow-hidden p-6 md:p-8 border border-slate-100">
+        
+        <h1 class="text-3xl font-extrabold text-center text-blue-700 mb-2 uppercase tracking-wide">
+            Bài 12: Giao thoa sóng
+        </h1>
+        <p class="text-center text-gray-500 mb-8 font-medium">
+            Sự chồng chập của hai sóng kết hợp & Cấu trúc không gian vân giao thoa
+        </p>
+
+        <div class="flex flex-wrap border-b border-gray-200 mb-6 rounded-t-lg bg-gray-50 overflow-hidden shadow-sm">
+            <button v-for="tab in tabs" :key="tab.id" @click="changeTab(tab.id)"
+                :class="['flex-1 py-3 px-4 text-center font-bold text-sm md:text-base transition-colors duration-200 focus:outline-none', 
+                         activeTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'text-gray-600 hover:bg-blue-100 hover:text-blue-800']">
+                {{ tab.title }}
+            </button>
+        </div>
+
+        <div v-show="activeTab === 1" class="animate-fade-in space-y-6">
+            <div class="bg-blue-50 p-6 rounded-xl border border-blue-100 shadow-sm">
+                <h2 class="text-2xl font-bold text-blue-800 mb-4">Nhiệm vụ khởi động: Phân loại đặc điểm vân giao thoa</h2>
+                <p class="mb-4 text-lg">Em hãy kéo các thẻ chứa thông tin đặc điểm và thả vào hai nhóm tương ứng là "Cực đại giao thoa" hoặc "Cực tiểu giao thoa".</p>
+                
+                <div class="mb-8">
+                    <h3 class="font-semibold text-gray-700 mb-2 text-lg">Đặc điểm (Kéo từ đây):</h3>
+                    <draggable :list="dragPool" group="giao_thoa" item-key="id" class="flex flex-wrap gap-3 p-4 bg-white rounded-lg border-2 border-dashed border-blue-300 min-h-[80px]" ghost-class="ghost-card">
+                        <template #item="{element}">
+                            <div class="cursor-grab bg-indigo-100 text-indigo-800 font-semibold px-4 py-3 rounded-md shadow-sm border border-indigo-200 hover:bg-indigo-200 transition">
+                                {{ element.text }}
+                            </div>
+                        </template>
+                    </draggable>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white rounded-xl shadow-sm border-t-4 border-t-blue-500 overflow-hidden">
+                        <div class="bg-blue-50 p-3 text-center border-b border-gray-100">
+                            <h3 class="font-bold text-blue-800 text-lg">Cực đại giao thoa</h3>
+                            <p class="text-sm text-blue-600">Những điểm hai sóng tăng cường lẫn nhau</p>
+                        </div>
+                        <draggable :list="zone1" group="giao_thoa" item-key="id" class="drop-zone p-4 bg-gray-50 flex flex-col gap-2" ghost-class="ghost-card">
+                            <template #item="{element}">
+                                <div class="cursor-grab bg-blue-600 text-white font-semibold px-4 py-2 rounded-md shadow w-full text-center">{{ element.text }}</div>
+                            </template>
+                        </draggable>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border-t-4 border-t-gray-500 overflow-hidden">
+                        <div class="bg-gray-100 p-3 text-center border-b border-gray-200">
+                            <h3 class="font-bold text-gray-800 text-lg">Cực tiểu giao thoa</h3>
+                            <p class="text-sm text-gray-600">Những điểm hai sóng triệt tiêu lẫn nhau</p>
+                        </div>
+                        <draggable :list="zone2" group="giao_thoa" item-key="id" class="drop-zone p-4 bg-gray-50 flex flex-col gap-2" ghost-class="ghost-card">
+                            <template #item="{element}">
+                                <div class="cursor-grab bg-gray-600 text-white font-semibold px-4 py-2 rounded-md shadow w-full text-center">{{ element.text }}</div>
+                            </template>
+                        </draggable>
+                    </div>
+                </div>
+
+                <div class="flex justify-center flex-col items-center gap-3">
+                    <button @click="checkDragDrop" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-8 rounded-full shadow-md transition-all text-lg">
+                        Kiểm tra kết quả
+                    </button>
+                    <p v-if="dragFeedback" :class="dragFeedbackClass" class="text-lg font-semibold px-4 py-2 rounded-md bg-white border shadow-sm text-center">
+                        {{ dragFeedback }}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 2" class="animate-fade-in space-y-6">
+            <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100 shadow-sm">
+                <h2 class="text-2xl font-bold text-indigo-800 mb-6">Tóm tắt Hiện tượng Giao thoa sóng</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="space-y-4">
+                        <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-indigo-500">
+                            <h3 class="font-bold text-lg text-indigo-700 mb-2">1. Điều kiện hai nguồn kết hợp</h3>
+                            <p class="text-gray-700 mb-2 text-[16px]">Để có thể xảy ra hiện tượng giao thoa ổn định, hai nguồn phát sóng bắt buộc phải là <strong>hai nguồn kết hợp</strong>, có nghĩa là chúng phải thỏa mãn 3 điều kiện:</p>
+                            <ul class="list-disc pl-5 space-y-1 text-gray-800 font-medium">
+                                <li>Dao động cùng phương.</li>
+                                <li>Dao động cùng tần số.</li>
+                                <li>Có độ lệch pha không đổi theo thời gian.</li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-blue-500">
+                            <h3 class="font-bold text-lg text-blue-700 mb-2">2. Hiện tượng giao thoa</h3>
+                            <p class="text-gray-700 text-[16px] leading-relaxed">
+                                Là sự chồng chập của hai sóng kết hợp trong không gian. Khi gặp nhau, chúng tạo ra một cấu trúc không gian ổn định gồm:
+                            </p>
+                            <ul class="list-disc pl-5 mt-2 space-y-1 text-gray-800">
+                                <li><strong>Cực đại giao thoa:</strong> Hai sóng tăng cường lẫn nhau, biên độ dao động lớn nhất. Biểu diễn bằng quỹ tích đường cong <em>hypebol liền nét</em>.</li>
+                                <li><strong>Cực tiểu giao thoa:</strong> Hai sóng triệt tiêu lẫn nhau, điểm đó đứng yên. Biểu diễn bằng quỹ tích đường cong <em>hypebol đứt nét</em>.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-emerald-500 overflow-x-auto">
+                            <h3 class="font-bold text-lg text-emerald-700 mb-2">3. Vị trí các vân giao thoa</h3>
+                            <p class="text-gray-700 mb-2 text-[16px]">Gọi $\Delta d = d_2 - d_1$ là hiệu đường đi từ hai nguồn cùng pha đến điểm quan sát.</p>
+                            <div class="bg-emerald-50 p-3 rounded text-center border border-emerald-100 mb-3">
+                                <span class="block font-bold text-emerald-800 mb-1">Cực đại giao thoa:</span>
+                                <span class="text-xl">$$\Delta d = k\lambda$$</span>
+                                <span class="text-sm text-gray-600">Với $k = 0, \pm 1, \pm 2,...$</span>
+                            </div>
+                            <div class="bg-emerald-50 p-3 rounded text-center border border-emerald-100">
+                                <span class="block font-bold text-emerald-800 mb-1">Cực tiểu giao thoa:</span>
+                                <span class="text-xl">$$\Delta d = (k + 0,5)\lambda$$</span>
+                                <span class="text-sm text-gray-600">Với $k = 0, \pm 1, \pm 2,...$</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-0 bg-red-50 p-5 rounded-lg border border-red-200 shadow-sm">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="bg-red-500 text-white p-2 rounded-full">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                                </div>
+                                <h3 class="font-bold text-red-800 text-lg">Bẫy tư duy thường gặp</h3>
+                            </div>
+                            <p class="text-gray-800 text-[16px] leading-relaxed">
+                                Nếu ta ném ngẫu nhiên 2 viên đá xuống mặt hồ, ta có thấy giao thoa không? <strong>KHÔNG!</strong> Sóng tạo ra có thể lan vào nhau nhưng chỉ gây nhiễu loạn chốc lát. Vì chúng không phải <em>nguồn kết hợp</em> nên không thể tạo ra các vân hypebol đứng yên.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 3" class="animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-gray-50 p-6 rounded-xl border border-gray-200 shadow-sm lg:col-span-1">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6">Tham số Khay tạo sóng</h2>
+                    
+                    <div class="mb-8">
+                        <label class="block text-gray-700 font-semibold mb-3 text-lg">
+                            Khoảng cách hai nguồn ($a$): <span class="text-blue-600 font-bold">{{ sourceDistance }} mm</span>
+                        </label>
+                        <input type="range" v-model.number="sourceDistance" @input="drawInterferencePattern" min="40" max="120" step="5" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                        <div class="flex justify-between text-xs text-gray-500 mt-2 font-medium">
+                            <span>Gần nhau</span>
+                            <span>Xa nhau</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-8">
+                        <label class="block text-gray-700 font-semibold mb-3 text-lg">
+                            Bước sóng ($\lambda$): <span class="text-blue-600 font-bold">{{ wavelength }} mm</span>
+                        </label>
+                        <input type="range" v-model.number="wavelength" @input="drawInterferencePattern" min="10" max="40" step="1" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                        <div class="flex justify-between text-xs text-gray-500 mt-2 font-medium">
+                            <span>Sóng ngắn</span>
+                            <span>Sóng dài</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg border shadow-sm">
+                        <h3 class="font-bold text-gray-700 mb-3 border-b pb-2">Số lượng vân giao thoa:</h3>
+                        <ul class="space-y-3">
+                            <li class="flex justify-between items-center">
+                                <span class="text-gray-600 flex items-center gap-2"><span class="w-4 h-[2px] bg-blue-600"></span>Cực đại (Nét liền):</span>
+                                <span class="font-bold text-blue-700 text-lg">{{ numMaxima }} vân</span>
+                            </li>
+                            <li class="flex justify-between items-center">
+                                <span class="text-gray-600 flex items-center gap-2"><span class="w-4 h-[2px] bg-gray-500 border-t-2 border-dashed border-gray-500"></span>Cực tiểu (Nét đứt):</span>
+                                <span class="font-bold text-gray-700 text-lg">{{ numMinima }} vân</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-4 md:p-6 rounded-xl border border-gray-200 shadow-md flex flex-col items-center">
+                    <h3 class="font-bold text-gray-800 mb-4 text-center uppercase tracking-wide">Mặt nước nhìn từ trên xuống</h3>
+                    <div class="w-full relative water-bg border-4 border-gray-300 rounded-lg overflow-hidden flex items-center justify-center" style="height: 450px;">
+                        <canvas id="interferenceCanvas" width="600" height="450" class="max-w-full h-auto"></canvas>
+                        <div class="absolute inset-0 pointer-events-none flex items-center justify-center text-red-600 font-bold text-lg opacity-70">
+                            <span class="absolute" :style="{ left: 'calc(50% - ' + (sourceDistance * 2.5 + 15) + 'px)' }">S₁</span>
+                            <span class="absolute" :style="{ left: 'calc(50% + ' + (sourceDistance * 2.5 + 5) + 'px)' }">S₂</span>
+                        </div>
+                    </div>
+                    <p class="text-gray-500 text-sm mt-4 text-center italic">* Các đường Hypebol biểu diễn quỹ tích các điểm Cực đại (Liền) và Cực tiểu (Đứt).</p>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 4" class="animate-fade-in space-y-6">
+            <div class="bg-purple-50 p-6 rounded-xl border border-purple-100 shadow-sm mb-4">
+                <h2 class="text-2xl font-bold text-purple-800">Trắc nghiệm củng cố (4 Câu)</h2>
+                <p class="text-gray-700 mt-1">Luyện tập lý thuyết và kĩ năng xử lí tính toán giao thoa.</p>
+            </div>
+
+            <div v-for="(q, qIndex) in quiz" :key="qIndex" class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <h3 class="font-bold text-lg text-gray-800 mb-4 leading-relaxed"><span class="text-blue-600">Câu {{ qIndex + 1 }}:</span> {{ q.text }}</h3>
+                <div class="space-y-3">
+                    <label v-for="(opt, oIndex) in q.options" :key="oIndex" 
+                           class="flex items-start p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 hover:bg-gray-50"
+                           :class="[q.selectedAnswer === oIndex ? 'border-blue-500 bg-blue-50' : 'border-gray-100']">
+                        <input type="radio" :name="'q'+qIndex" :value="oIndex" v-model="q.selectedAnswer" @change="submitAnswer(qIndex)" class="mt-1 mr-3 w-4 h-4 text-blue-600 accent-blue-600">
+                        <span class="text-gray-800 text-[16px] leading-relaxed flex-1">{{ ['A', 'B', 'C', 'D'][oIndex] }}. {{ opt.text }}</span>
+                    </label>
+                </div>
+
+                <div v-if="q.isSubmitted" class="mt-5 p-4 rounded-lg border-l-4 animate-fade-in flex items-start gap-3"
+                     :class="q.options[q.selectedAnswer].isCorrect ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'">
+                    <div class="mt-1" :class="q.options[q.selectedAnswer].isCorrect ? 'text-green-600' : 'text-red-600'">
+                        <svg v-if="q.options[q.selectedAnswer].isCorrect" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                    <div>
+                        <strong class="block mb-1 text-lg" :class="q.options[q.selectedAnswer].isCorrect ? 'text-green-800' : 'text-red-800'">
+                            {{ q.options[q.selectedAnswer].isCorrect ? 'Chính xác!' : 'Chưa chính xác!' }}
+                        </strong>
+                        <p class="text-gray-800 text-[16px] leading-relaxed">{{ q.options[q.selectedAnswer].feedback }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const app = Vue.createApp({
+            data() {
+                return {
+                    activeTab: 1,
+                    tabs: [
+                        { id: 1, title: '1. Khởi động (Kéo thả)' },
+                        { id: 2, title: '2. Lý thuyết' },
+                        { id: 3, title: '3. Mô phỏng Vân giao thoa' },
+                        { id: 4, title: '4. Trắc nghiệm' }
+                    ],
+                    
+                    // Tab 1 Data
+                    dragPool: [
+                        { id: 'c', text: 'Biểu diễn bằng các đường đứt nét', correct: 'zone2' },
+                        { id: 'b', text: 'Điểm dao động với biên độ lớn nhất', correct: 'zone1' },
+                        { id: 'd', text: 'Mặt nước hoàn toàn đứng yên', correct: 'zone2' },
+                        { id: 'a', text: 'Biểu diễn bằng các đường liền nét', correct: 'zone1' }
+                    ],
+                    zone1: [],
+                    zone2: [],
+                    dragFeedback: '',
+                    dragFeedbackClass: '',
+
+                    // Tab 3 Data
+                    sourceDistance: 80, // mm
+                    wavelength: 20, // mm
+                    
+                    // Tab 4 Data
+                    quiz: [
+                        {
+                            text: "Để xảy ra hiện tượng giao thoa sóng mặt nước, hai nguồn sóng bắt buộc phải là hai nguồn kết hợp. Điều kiện của hai nguồn kết hợp là gì?",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "Cùng biên độ và cùng pha ban đầu.", isCorrect: false, feedback: "Lỗi tư duy: Hai nguồn có thể lệch biên độ và lệch pha một lượng không đổi thì vẫn xảy ra giao thoa được." },
+                                { text: "Cùng tần số.", isCorrect: false, feedback: "Lỗi thiếu dữ kiện: Cùng tần số là đúng nhưng chưa đủ điều kiện." },
+                                { text: "Cùng phương, cùng tần số và có độ lệch pha không đổi theo thời gian.", isCorrect: true, feedback: "Tuyệt vời! Đây là định nghĩa chuẩn của hai nguồn kết hợp theo SGK." },
+                                { text: "Cùng bước sóng và truyền cùng chiều.", isCorrect: false, feedback: "Lỗi khái niệm: Đây là đặc điểm của sự truyền sóng, không phải điều kiện của hai nguồn phát." }
+                            ]
+                        },
+                        {
+                            text: "Trong thí nghiệm giao thoa sóng mặt nước với hai nguồn điểm dao động cùng pha, tập hợp các điểm cực đại và cực tiểu giao thoa có dạng hình học là các đường gì?",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "Các đường tròn đồng tâm.", isCorrect: false, feedback: "Lỗi nhận diện: Vòng tròn đồng tâm là hình ảnh gợn sóng lan truyền từ một nguồn độc lập." },
+                                { text: "Các đường thẳng song song.", isCorrect: false, feedback: "Lỗi quan sát: Ngoại trừ đường trung trực là một đường thẳng, các vân khác đều bị cong dần về hai phía." },
+                                { text: "Các đường elip.", isCorrect: false, feedback: "Lỗi toán học: Elip là quỹ tích của tổng khoảng cách không đổi ($d_1 + d_2 = const$)." },
+                                { text: "Các đường hypebol.", isCorrect: true, feedback: "Đúng! Tập hợp các điểm có HIỆU đường đi đến hai nguồn bằng hằng số ($d_2 - d_1 = const$) tạo thành họ các đường hypebol nhận 2 nguồn làm tiêu điểm." }
+                            ]
+                        },
+                        {
+                            text: "Tại điểm M trên mặt nước là một cực tiểu giao thoa, mặt nước ở đó hoàn toàn đứng yên. Nguyên nhân sâu xa là do:",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "Sóng từ hai nguồn truyền tới M bị cản lại.", isCorrect: false, feedback: "Lỗi vật lí: Môi trường nước đồng nhất, sóng không hề bị cản lại." },
+                                { text: "Sóng từ hai nguồn truyền tới M luôn ngược pha nhau nên triệt tiêu lẫn nhau.", isCorrect: true, feedback: "Rất chính xác! Năng lượng sóng vẫn truyền tới nhưng do hiệu đường đi bằng một số bán nguyên lần bước sóng nên chúng triệt tiêu dao động của nhau hoàn toàn." },
+                                { text: "Tốc độ truyền sóng tại M giảm xuống bằng không.", isCorrect: false, feedback: "Lỗi lí thuyết: Tốc độ truyền sóng chỉ phụ thuộc đặc tính môi trường, không bị thay đổi tại điểm giao thoa." },
+                                { text: "Năng lượng sóng không thể truyền tới những điểm cực tiểu.", isCorrect: false, feedback: "Lỗi năng lượng: Sóng vẫn truyền năng lượng qua điểm cực tiểu đi đến nơi khác, chỉ là trạng thái dao động tổng hợp tại chính điểm đó bị triệt tiêu bằng 0." }
+                            ]
+                        },
+                        {
+                            text: "Trên mặt nước có hai nguồn kết hợp dao động cùng pha. Một điểm P nằm trong vùng giao thoa có hiệu đường đi từ hai nguồn tới nó là $d_2 - d_1 = 3\\lambda$. Điểm P nằm trên vân nào?",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "Cực đại giao thoa thứ 3.", isCorrect: true, feedback: "Chính xác! Vì $d_2 - d_1 = k\\lambda$, ứng với $k=3$ (số nguyên) nên P là cực đại giao thoa bậc 3." },
+                                { text: "Cực tiểu giao thoa thứ 3.", isCorrect: false, feedback: "Lỗi công thức: Cực tiểu giao thoa phải có hiệu đường đi ứng với số bán nguyên lần bước sóng, ví dụ $2,5\\lambda$ hoặc $3,5\\lambda$." },
+                                { text: "Cực đại trung tâm.", isCorrect: false, feedback: "Lỗi vị trí: Cực đại trung tâm (đường trung trực) có hiệu đường đi luôn bằng 0 (tức là $k=0$)." },
+                                { text: "Cực tiểu giao thoa thứ 4.", isCorrect: false, feedback: "Lỗi tính toán: Điều kiện $3\\lambda$ không thoả mãn phương trình cực tiểu là $(k+0,5)\\lambda$." }
+                            ]
+                        }
+                    ]
+                };
+            },
+            computed: {
+                numMaxima() {
+                    // Cực đại: -a/lambda < k < a/lambda
+                    let ratio = this.sourceDistance / this.wavelength;
+                    let k_max = Math.floor(ratio);
+                    if (ratio === k_max) k_max--; // Tại vị trí nguồn không tính là vân
+                    return k_max * 2 + 1; // +1 cho vân trung tâm k=0
+                },
+                numMinima() {
+                    // Cực tiểu: -a/lambda - 0.5 < k < a/lambda - 0.5
+                    let ratio = this.sourceDistance / this.wavelength;
+                    let count = 0;
+                    for (let k = -Math.ceil(ratio); k <= Math.ceil(ratio); k++) {
+                        if (Math.abs((k + 0.5) * this.wavelength) < this.sourceDistance) count++;
+                    }
+                    return count;
+                }
+            },
+            methods: {
+                changeTab(id) {
+                    this.activeTab = id;
+                    this.triggerMathJax();
+                    if (id === 3) {
+                        this.$nextTick(() => {
+                            this.drawInterferencePattern();
+                        });
+                    }
+                },
+                triggerMathJax() {
+                    this.$nextTick(() => {
+                        if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                            MathJax.typesetPromise().catch((err) => console.log('MathJax Error:', err));
+                        }
+                    });
+                },
+                checkDragDrop() {
+                    let z1Ok = this.zone1.every(i => i.correct === 'zone1');
+                    let z2Ok = this.zone2.every(i => i.correct === 'zone2');
+                    
+                    if (this.dragPool.length > 0) {
+                        this.dragFeedback = "Vui lòng kéo thả hết các thẻ vào hai nhóm để kiểm tra!";
+                        this.dragFeedbackClass = "text-orange-600 border-orange-300";
+                    } else if (z1Ok && z2Ok && this.zone1.length === 2 && this.zone2.length === 2) {
+                        this.dragFeedback = "🎉 Chính xác! Bạn đã phân loại đúng đặc điểm của hai loại vân giao thoa.";
+                        this.dragFeedbackClass = "text-green-600 border-green-400 bg-green-50";
+                    } else {
+                        this.dragFeedback = "❌ Sai rồi. Hãy nhớ Cực đại thì dao động mạnh và biểu diễn bằng đường liền nét nhé.";
+                        this.dragFeedbackClass = "text-red-600 border-red-400 bg-red-50";
+                    }
+                },
+                submitAnswer(qIndex) {
+                    this.quiz[qIndex].isSubmitted = true;
+                    this.triggerMathJax();
+                },
+                
+                // Canvas Drawing Algorithm for Hyperbolas
+                drawInterferencePattern() {
+                    const canvas = document.getElementById('interferenceCanvas');
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    const w = canvas.width;
+                    const h = canvas.height;
+                    
+                    // Clear canvas
+                    ctx.clearRect(0, 0, w, h);
+                    
+                    // Math parameters
+                    const a = this.sourceDistance; // mm
+                    const lambda = this.wavelength; // mm
+                    
+                    // Scale for visual: Map max source distance (120mm) to 300 pixels
+                    const scale = 2.5; 
+                    const cx = w / 2;
+                    const cy = h / 2;
+                    
+                    // Draw Foci (Sources)
+                    const c = a / 2; // focal distance from center in mm
+                    const c_px = c * scale;
+                    
+                    ctx.fillStyle = '#dc2626'; // Red for sources
+                    ctx.beginPath(); ctx.arc(cx - c_px, cy, 6, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.arc(cx + c_px, cy, 6, 0, 2*Math.PI); ctx.fill();
+
+                    // Maxima (k) limits
+                    const k_max = Math.floor(a / lambda);
+                    
+                    // Helper function to draw hyperbola branch
+                    // Parameter t limit: sinh(t) controls y extension. We want y up to h/2.
+                    const drawHyperbola = (delta_d, isSolid) => {
+                        if (delta_d === 0) {
+                            // Trung trực
+                            ctx.beginPath();
+                            ctx.moveTo(cx, 0);
+                            ctx.lineTo(cx, h);
+                            ctx.lineWidth = 3;
+                            ctx.strokeStyle = 'rgba(29, 78, 216, 0.9)'; // Blue
+                            ctx.setLineDash([]);
+                            ctx.stroke();
+                            return;
+                        }
+
+                        const a_hyp = delta_d / 2;
+                        if (a_hyp >= c) return; // Out of bounds
+                        const b_hyp = Math.sqrt(c*c - a_hyp*a_hyp);
+                        
+                        // Limit drawing loop
+                        // y_px = b_hyp * scale * sinh(t) = h/2 => sinh(t) = (h/2) / (b_hyp * scale)
+                        const sinh_t_max = (h / 2) / (b_hyp * scale);
+                        const t_max = Math.log(sinh_t_max + Math.sqrt(sinh_t_max*sinh_t_max + 1)) * 1.2; // slight overdraw
+
+                        ctx.beginPath();
+                        ctx.lineWidth = 2.5;
+                        if (isSolid) {
+                            ctx.strokeStyle = 'rgba(37, 99, 235, 0.8)'; // Blue for Maxima
+                            ctx.setLineDash([]);
+                        } else {
+                            ctx.strokeStyle = 'rgba(107, 114, 128, 0.7)'; // Gray for Minima
+                            ctx.setLineDash([8, 6]);
+                        }
+
+                        // Right branch
+                        for (let t = -t_max; t <= t_max; t += 0.05) {
+                            let x_mm = a_hyp * Math.cosh(t);
+                            let y_mm = b_hyp * Math.sinh(t);
+                            let px = cx + x_mm * scale;
+                            let py = cy + y_mm * scale;
+                            if (t === -t_max) ctx.moveTo(px, py);
+                            else ctx.lineTo(px, py);
+                        }
+                        ctx.stroke();
+
+                        // Left branch
+                        ctx.beginPath();
+                        for (let t = -t_max; t <= t_max; t += 0.05) {
+                            let x_mm = -a_hyp * Math.cosh(t);
+                            let y_mm = b_hyp * Math.sinh(t);
+                            let px = cx + x_mm * scale;
+                            let py = cy + y_mm * scale;
+                            if (t === -t_max) ctx.moveTo(px, py);
+                            else ctx.lineTo(px, py);
+                        }
+                        ctx.stroke();
+                    };
+
+                    // Draw Maxima
+                    for (let k = 0; k <= k_max; k++) {
+                        if (k * lambda >= a) continue;
+                        drawHyperbola(k * lambda, true);
+                    }
+
+                    // Draw Minima
+                    for (let k = 0; k <= k_max + 1; k++) {
+                        let delta_d = (k + 0.5) * lambda;
+                        if (delta_d >= a) continue;
+                        drawHyperbola(delta_d, false);
+                    }
+                }
+            },
+            mounted() {
+                this.triggerMathJax();
+                // Ensure canvas renders on first load if default tab
+                if(this.activeTab === 3) {
+                    this.drawInterferencePattern();
+                }
+            }
+        });
+
+        app.component('draggable', window.vuedraggable);
+        app.mount('#app');
+    </script>
+</body>
+</html>
